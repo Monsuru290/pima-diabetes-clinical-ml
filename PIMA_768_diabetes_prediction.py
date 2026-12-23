@@ -1,4 +1,6 @@
+import glob
 import os
+import sys
 from imblearn.over_sampling import RandomOverSampler
 import matplotlib.pyplot as plt
 import numpy as np
@@ -37,10 +39,18 @@ except Exception:
 # =====================================================================
 # 1. LOAD DATASET (Automatically resolves your script's folder)
 # =====================================================================
-import kagglehub
+# Use a local copy passed as an argument, otherwise download from Kaggle
+if len(sys.argv) > 1:
+  csv_path = sys.argv[1]
+else:
+  import kagglehub
 
-URL = kagglehub.dataset_download("hasibur013/diabetes-dataset")
-data = pd.read_csv(URL)
+  folder = kagglehub.dataset_download('hasibur013/diabetes-dataset')
+  matches = sorted(glob.glob(os.path.join(folder, '**', '*.csv'), recursive=True))
+  if len(matches) != 1:
+    raise SystemExit(f'Expected one CSV in {folder}, found: {matches}')
+  csv_path = matches[0]
+data = pd.read_csv(csv_path)
 
 print(data.head())
 
@@ -69,6 +79,9 @@ print('Numbers of empty cell : ', data.isnull().any().sum())
 print(data.isna().sum())
 
 # Remove outliers (IQR method)
+# NOTE: this runs on the full dataset BEFORE the train/test split. It also drops
+# every row with a missing value (NaN fails both bound checks), so the KNN
+# imputers below receive complete cases only.
 outlier_columns = [col for col in data.columns if col != 'Outcome']
 
 
@@ -91,7 +104,7 @@ data = remove_outliers_iqr(data, outlier_columns)
 print('Shape after outlier removal: ', data.shape)
 
 # =====================================================================
-# 3. LEAK-FREE SPLITTING, IMPUTATION, BALANCING & SCALING
+# 3. SPLITTING, THEN IMPUTATION, BALANCING & SCALING
 # =====================================================================
 algorithms = [
     'RandomForest',
@@ -282,11 +295,11 @@ comparison_df = pd.DataFrame({
     'ROC_AUC': roc_auc_scores,
 })
 print('\n=========================================================')
-print('          OVERALL LEAK-FREE MODEL COMPARISON')
+print('          OVERALL MODEL COMPARISON (HOLDOUT)')
 print('=========================================================')
 print(comparison_df.sort_values(by='Accuracy', ascending=False))
 # =====================================================================
-# PASTE THE 10-FOLD STRATIFIED CROSS-VALIDATION CODE HERE
+# 10-FOLD STRATIFIED CROSS-VALIDATION
 # =====================================================================
 models_cv = {
     'LogisticRegression': LogisticRegression(random_state=25),
@@ -318,7 +331,7 @@ scoring_metrics = ['accuracy', 'precision', 'recall', 'f1', 'roc_auc']
 
 cv_summary = []
 
-# 3. Run leak-free 10-fold CV for each model using x and y (before train_test_split)
+# 3. 10-fold CV on the filtered x and y; resampling and scaling are fitted per fold
 for name, clf in models_cv.items():
     pipeline = ImbPipeline([
         ('imputer', KNNImputer(n_neighbors=5, weights='distance')),
@@ -361,6 +374,7 @@ X_test_original_units = pd.DataFrame(
 )
 if SHAP_AVAILABLE:
     print('\nGenerating SHAP explanations for clinical interpretability...')
+    # SHAP explains a refitted UNCALIBRATED model, not the calibrated ensemble
     explain_model = base_model.fit(X_train_processed, y_train)
     explainer = shap.TreeExplainer(explain_model)
     shap_values = explainer(X_test_processed)
