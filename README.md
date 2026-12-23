@@ -1,12 +1,19 @@
 # Clinical Diabetes Risk Prediction & Explainable AI (Pima Dataset)
 
-A leak-free, clinically calibrated machine learning benchmark on the 768-record **Pima Indians Diabetes Dataset**. This project compares standard classifiers against a **Calibrated Histogram-Based Gradient Boosting (`HistGradientBoostingClassifier`)** model with **Youden's J clinical threshold optimization** and **SHAP / Permutation feature attribution**.
+A machine learning benchmark on the 768-record **Pima Indians Diabetes Dataset**. This project compares standard classifiers against a **Calibrated Histogram-Based Gradient Boosting (`HistGradientBoostingClassifier`)** model with **Youden's J clinical threshold optimization** and **SHAP / Permutation feature attribution**.
 
 ## Key Features
-- **Strict Leakage Prevention:** Train/test splitting is performed *before* `KNNImputer` missing-value estimation, `RandomOverSampler` class balancing, and `StandardScaler` normalization.
-- **Probability Calibration:** Uses sigmoid calibration (`CalibratedClassifierCV`) evaluated via Brier Score so predicted risk percentages reflect true clinical likelihood.
+- **Split-first resampling:** The train/test split is performed *before* `KNNImputer` missing-value estimation, `RandomOverSampler` class balancing, and `StandardScaler` normalization. IQR outlier filtering runs on the full dataset *before* the split (see Limitations).
+- **Probability Calibration:** Uses sigmoid calibration (`CalibratedClassifierCV`) evaluated via Brier Score. Predicted risks should not be read as clinical probabilities.
 - **Dual Validation Protocol:** Evaluates models on both an **80/20 Stratified Holdout Split** and **10-Fold Stratified Cross-Validation (`ImbPipeline`)**.
 - **Explainable AI (XAI):** Generates global feature attribution plots (`shap_summary.png`) and single-patient risk breakdowns.
+
+## Limitations
+- IQR outlier filtering uses the full dataset, including test rows, before splitting.
+- The same filter drops every row with a missing value, so models are trained and evaluated on complete cases only.
+- Calibration and threshold selection use oversampled training data.
+- SHAP explains a refitted, uncalibrated gradient boosting model, not the calibrated ensemble.
+- Research use only, not for clinical diagnosis.
 
 ## Benchmark Results
 
@@ -33,8 +40,9 @@ A leak-free, clinically calibrated machine learning benchmark on the 768-record 
 
 ## How to Run
 ```bash
-git clone https://github.com<your-username>/pima-diabetes-clinical-ml.git
+git clone https://github.com/Monsuru290/pima-diabetes-clinical-ml.git
 cd pima-diabetes-clinical-ml
 pip install -r requirements.txt
-python diabetes_pipeline.py
+python PIMA_768_diabetes_prediction.py              # downloads from Kaggle
+python PIMA_768_diabetes_prediction.py diabetes.csv  # or use a local copy
 ```
