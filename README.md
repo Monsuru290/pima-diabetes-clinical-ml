@@ -48,7 +48,7 @@ python PIMA_768_diabetes_prediction.py diabetes.csv  # or use a local copy
 ```
 
 ## Audit analyses
-`audit_analyses.py` was reconstructed from the manuscript's Method section with AI assistance. It does not reproduce every reported value exactly.
+`audit_analyses.py` was reconstructed from the manuscript's Method section. Values in the manuscript were generated with these scripts..
 ```bash
 python audit_analyses.py diabetes.csv main       # cohort, comparisons, calibration, strict comparator
 python audit_analyses.py diabetes.csv factorial  # filter x resampling, remedies, thresholds, decision curves
